@@ -9,10 +9,14 @@ the board that runs them (`src/board.h`), a window to use them in, and how
 effects and pedals are made (`include/sacl_effect.h` and the file types
 below, still open to change).
 
+It needs the [LeptOS devkit](https://github.com/schoffi92/LeptOS-DevKit), in
+the folder `LeptOS-DevKit` beside this one, or anywhere:
+
 ```sh
-examples/sacl/build.sh          # on Linux or WSL: sacl.lapp and the pedals
-examples/sacl/build.sh test     # and their tests, here and in the simulator
-examples/sacl/test/run_window_tests.sh      # the window's (needs ports/vnc built)
+export LEPTOS_DEVKIT=/path/to/LeptOS-DevKit
+./build.sh          # on Linux or WSL: sacl.lapp and the pedals
+./build.sh test     # and their tests, here and in the simulator
+test/run_window_tests.sh      # the window's (needs the devkit's ports/vnc built)
 ```
 
 Not yet tried on LeptOS itself: the window has run only in the devkit's
@@ -284,6 +288,7 @@ A change to a file here comes under that file's licence.
 | `tools/make_face.py` | draws `face.png` from `pedal.json` |
 | `tools/check_board.py` | checks a board against the pedals |
 | `boards/` | three examples |
+| `tools/devkit.sh` | finds the devkit |
 | `test/` | the tests |
 
 Not tested on LeptOS itself yet, nor heard by anyone: the tests measure. The simulator cannot open a library while

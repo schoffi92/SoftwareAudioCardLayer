@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # run_window_tests.sh - the window, LeptOS's own program, on Linux or WSL in
 # the devkit's simulator: test_window.py clicks, types and looks through
-# ports/vnc's server. Needs ../build.sh and ../../../ports/vnc/build.sh run.
+# its ports/vnc's server. Needs ../build.sh and the devkit's
+# ports/vnc/build.sh run.
 #
 #   ./run_window_tests.sh [PART...]
 #
 # Uses ports 5961-5972 on 127.0.0.1, and WORK (~/.cache/leptos-sacl-tests).
 set -e
 MINE=$(cd "$(dirname "$0")" && pwd)
-VNC=$MINE/../../../ports/vnc
+HERE=$(cd "$MINE/.." && pwd)
+. "$HERE/tools/devkit.sh"
+VNC=$DK/ports/vnc
 WORK=${WORK:-$HOME/.cache/leptos-sacl-tests}
 [ -f "$MINE/../build/test/sacl" ] || { echo "run ../build.sh first" >&2; exit 1; }
 [ -f "$VNC/build/vncd.stripped" ] || { echo "run ports/vnc/build.sh first" >&2; exit 1; }

@@ -4,7 +4,8 @@
 # the address checker, then LeptOS's own fxrun with the effects out of the
 # packed pedals, in the simulator.
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-SIM_DK=$(cd "$HERE/../.." && pwd)
+. "$HERE/tools/devkit.sh"
+SIM_DK=$DK
 . "$SIM_DK/ports/simulator.sh"
 cd "$HERE"
 CC="gcc -std=gnu11 -Wall -Wextra -Wno-misleading-indentation -Iinclude -Isrc -g -O1 -fsanitize=address,undefined"

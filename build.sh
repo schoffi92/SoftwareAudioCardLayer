@@ -4,14 +4,15 @@
 # (.saclfx) and the pedal (.saclpedal); build/bin/fxrun and boardrun, which
 # run an effect and a pedalboard on a WAV file; and sacl.lapp, the window with
 # all pedals in it, signed with $PACK_KEY (default ~/.config/leptos/pack.key)
-# if that exists (docs/pack_keys.md).
+# if that exists (the devkit's docs/pack_keys.md). The devkit is in
+# $LEPTOS_DEVKIT, or beside this folder.
 #
 #   ./build.sh          build (Linux or WSL: needs gcc and python3)
 #   ./build.sh test     and test, on this machine and in the simulator
-#   test/run_window_tests.sh   the window (after ../../ports/vnc/build.sh)
+#   test/run_window_tests.sh   the window (after the devkit's ports/vnc/build.sh)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-DK=$(cd "$HERE/../.." && pwd)
+. "$HERE/tools/devkit.sh"
 cd "$HERE"
 mkdir -p build/bin build/host build/leptos
 FLAGS="-std=gnu11 -O2 -Wall -Wextra -Wshadow -Iinclude -Isrc"
