@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "title": "LeptOS SACL",
+  "description": "A sound card in software with effect pedals: looper, tuner, equalizer, delay and more.",
+  "gives": "pack",
+  "on_leptos": true,
+  "build": ["sh", "build-leptos.sh"],
+  "pack": "sacl.lapp"
+}

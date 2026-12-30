@@ -39,20 +39,33 @@ test/run_window_tests.sh      # the window's (needs the devkit's ports/vnc built
 ```
 
 **Compilers.** GCC 9, 14 and 15 and clang 21 (FreeBSD's) build it and pass the
-tests; for another than `cc`, `CC=gcc-14 ./build.sh`. LeptOS's own compiler is
-TinyCC, and there, on LeptOS itself, it is
+tests; for another than `cc`, `CC=gcc-14 ./build.sh`.
+
+### On LeptOS itself
+
+LeptOS's own compiler does it too; nothing else is needed. It has to be a LeptOS
+from 30 December 2026 on, for its `libsound`. In a Terminal:
 
 ```sh
-./build-leptos.sh   # sacl.lapp and the pedals, for LeptOS only
+curl -fL -o sacl.tar.gz https://github.com/schoffi92/SoftwareAudioCardLayer/archive/refs/heads/main.tar.gz
+mkdir sacl && tar -xf sacl.tar.gz -C sacl --strip-components=1 && cd sacl
+sh build-leptos.sh          # sacl.lapp; "sh build-leptos.sh test": and tests
+sudo pkg install sacl.lapp
 ```
 
-TinyCC has no C11 atomics and does not optimize: `src/atom.h` has what SACL
-needs instead of the first, and the pedals sound the same, bit for bit, on the
-three example boards, but take longer (30 seconds of sound through the guitar
-board: 5.5 s, not 4.3 s, start and all, in the simulator). `test/run_tinycc_tests.sh`
-checks all that in the simulator, with LeptOS's TinyCC out of the devkit.
+Without a pack key of your own (`~/.config/leptos/pack.key`) the pack is not
+signed: `sudo pkg install --allow-untrusted sacl.lapp`. Its pedals work on
+LeptOS only. `leptos.json` tells LeptOS's devkit the same.
 
-The window needs a LeptOS with `libsound.so` (30 December 2026).
+That compiler, TinyCC, has no C11 atomics (`src/atom.h` has what SACL needs
+instead) and does not optimize: the pedals sound the same, bit for bit, on the
+three example boards, but take longer (30 seconds of sound through the guitar
+board: 5.5 s, not 4.3 s, start and all, in the simulator). So the pack that
+`build.sh` makes on a PC is the better one for daily use.
+`test/run_tinycc_tests.sh` runs `build-leptos.sh` in the simulator, with
+LeptOS's TinyCC out of the devkit.
+
+### Packs, and what was tested
 
 A pack works on each system it holds the effect for. `build.sh` puts in what
 is in `build/`: run `./build.sh native` on another system, and copy its
@@ -405,6 +418,7 @@ A change to a file here comes under that file's licence.
 | `tools/cellbench.c` | measures what it costs to run effects in processes of their own |
 | `tools/fxrun.c` | runs an effect on a WAV file |
 | `tools/pack_pedal.py` | checks a pedal against its effect, and packs both |
+| `build-leptos.sh`, `leptos.json` | the build on LeptOS itself, and what its devkit reads about it |
 | `tools/packpedal.c` | packs them on LeptOS, where there is no Python; it does not check |
 | `tools/sources.sh` | which files each program is made of |
 | `tools/make_face.py` | draws `face.png` from `pedal.json` |

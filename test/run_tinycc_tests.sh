@@ -36,20 +36,28 @@ check "TinyCC's helpers" 0 "$(grep -c FAILED "$W/out")"
 ar rcs "$ROOT/usr/lib/tcc/libtcc1.a" "$ROOT"/tmp/rt/*.o
 
 cd "$MINE"
-cp -r src app tools include pedals boards LICENSE LICENSE.LGPL "$ROOT/tmp/b/"; rm -f "$ROOT"/tmp/b/pedals/*/*.sacl*
-# A LeptOS program is started by leptrun here; and there is no mkpack.
-sed -e "s#^\( *\)leptos-cc #\1leptrun $W/lib $W/bin/tcc #" -e "s#^\( *\)build/bin/packpedal #\1leptrun $W/lib $ROOT/tmp/b/build/bin/packpedal #" \
-    -e 's#^mkpack \([^ ]*\) .*#echo "mkpack \1: $\# files"#' build-leptos.sh > "$ROOT/tmp/b/build-leptos.sh"
-# The simulator opens only libraries a program was linked with.
+cp -r src app tools include pedals boards test LICENSE LICENSE.LGPL "$ROOT/tmp/b/"; rm -f "$ROOT"/tmp/b/pedals/*/*.sacl*
+# A LeptOS program is started by leptrun here; and there is no strip, no mkpack.
+sed -e "s#^\( *\)leptos-cc #\1leptrun $W/lib $W/bin/tcc #" -e 's#^\( *\)strip -o \([^ ]*\) \(.*\)#\1cp \3 \2#' \
+    -e 's#^mkpack \([^ ]*\) .*#echo "mkpack \1: $\# files"; [ $\# -lt 60 ]#' build-leptos.sh > "$ROOT/tmp/b/build-leptos.sh"
+# (leptrun wants the program's path on this machine.)
+cat > "$ROOT/tmp/run" <<L
+P=\$1; shift
+case \$P in /*) ;; *) P=\$PWD/\$P ;; esac
+exec leptrun $W/lib $ROOT\$P "\$@"
+L
+# The simulator opens only libraries a program was linked with, and in one folder.
+for P in pedals/*/; do I=$(. tools/sources.sh; id "$P"); ln -s "$ROOT/tmp/b/build/leptos-x86_64/$I.so" "$W/lib/$I.so"; done
 cat > "$W/go" <<L
-cd /tmp/b; sh build-leptos.sh; echo "build \$?"
+cd /tmp/b; export RUN="sh /tmp/run" LINKED="$(for i in $(. tools/sources.sh; for p in pedals/*; do id $p; done); do echo "build/leptos-x86_64/$i.so"; done | tr "\n" " ")"; sh build-leptos.sh test; echo "build \$?"
 . tools/sources.sh
 T="leptrun $W/lib $W/bin/tcc -std=gnu11 -D_POSIX_TIMERS=200809L -D_POSIX_MONOTONIC_CLOCK=200809L -Iinclude -Isrc"
 \$T -o build/boards tools/boardrun.c \$ENGINE \$OUT -lgfx -lz build/leptos-x86_64/*.so; \$T -o build/sacl-cell \$CELL build/leptos-x86_64/*.so; echo "linked \$?"
 L
-simulate < "$W/go"
+LIMIT=400 simulate < "$W/go"
 B=$ROOT/tmp/b/build
 check "build-leptos.sh, with TinyCC" "build 0 linked 0" "$(grep "^build [0-9]\|^linked" "$W/out" | tr '\n' ' ' | sed 's/ $//')"
+grep "^PASS\|^FAIL" "$W/out"; check "SACL's own tests there" "all tests pass" "$(grep "^all tests\|tests FAILED" "$W/out")"
 check "without a warning in SACL" "" "$(grep "warning\|error" "$W/out" | grep -v "MAX redefined")"
 check "all pedals are packed" "$(ls -d pedals/*/ | wc -l)" "$(ls "$ROOT"/tmp/b/pedals/*/*.saclpedal | wc -l)"
 check "and good ZIP files" "" "$(python3 -I - "$ROOT"/tmp/b/pedals/*/*.saclpedal "$MINE" <<'P'
@@ -69,8 +77,8 @@ P
 [ -z "$1" ] || { mkdir -p "$1"; cp "$B/bin/sacl" "$1/sacl"; cp "$B/sacl-cell" "$1/sacl-cell"; cp "$B"/leptos-x86_64/*.so "$1/"; }
 
 # The boards, with TinyCC's program, effects and packs, and with GCC's.
-mkdir "$W/gcc" "$W/gcclib"; cp "$W"/lib/* "$W/gcclib/"
-cp "$B"/leptos-x86_64/*.so "$W/lib/"; cp build/leptos-x86_64/*.so "$W/gcclib/"
+mkdir "$W/gcc" "$W/gcclib"; cp -L "$W"/lib/* "$W/gcclib/"
+cp --remove-destination "$B"/leptos-x86_64/*.so "$W/lib/"; cp build/leptos-x86_64/*.so "$W/gcclib/"
 cp "$B/boards" "$B/sacl-cell" "$W/bin/"; cp "$B/sacl-cell" "$ROOT/bin/"
 "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/gcc/boards" tools/boardrun.c $(. tools/sources.sh; echo $ENGINE $OUT) -Wl,--no-as-needed build/leptos-x86_64/*.so -lgfx -lz
 mkdir "$W/less"; cp "$W"/lib/* "$W/less/"; rm "$W/less/eq.so"

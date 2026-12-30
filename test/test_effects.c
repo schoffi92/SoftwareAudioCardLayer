@@ -17,7 +17,7 @@ static void check(const char *what, int ok) { printf("%s %s\n", ok ? "PASS" : "F
 static void load(const char *dir, const char *id)
 {
     char p[512];
-    snprintf(p, sizeof p, "%s/%s.so", dir, id);
+    snprintf(p, sizeof p, strcmp(dir, "-") ? "%s/%s.so" : "%.0s%s.so", dir, id);     /* (-: linked to this) */
     void *l = dlopen(p, RTLD_NOW);
     const struct sacl_effect *(*e)(void) = 0;
     if (l) *(void **)&e = dlsym(l, "sacl_effect_entry");
@@ -30,6 +30,7 @@ static uint32_t id(const char *s)
     for (uint32_t i = 0; i < fx->param_count; i++) if (!strcmp(fx->params[i].id, s)) return i;
     printf("FAIL no %s\n", s);
     exit(1);
+    return 0;
 }
 static void set(const char *s, float v) { fx->set(S, id(s), v); }
 static float get(const char *s) { return fx->get(S, id(s)); }
@@ -161,6 +162,7 @@ int main(int argc, char **argv)
     { again(); memset(b, 0, sizeof b); for (int i = 0; i < 2 * RATE; i++) b[i] = 0.5f; b[2 * 1000] = 4; run(RATE); float step = 0; for (int i = 200; i < RATE; i++) step = fmaxf(step, fabsf(b[2 * i + 1] - b[2 * i - 1]));
       check("limiter: one peak turns down both sides, gently", step < 0.01f && get("reduction") == 0); }
     set("bypass", 1); run(RATE); noise(RATE, 5); memcpy(was, b, sizeof was); run(RATE); check("limiter: bypassed, as late as before", !memcmp(was, b + 2 * late, (RATE - late) * 8) && fx->latency(S) == late);
+    again();        /* (it still holds what was louder than 1) */
     rough("limiter", 1); fx->destroy(S);
     printf("%d failed\n", bad);
     return bad != 0;

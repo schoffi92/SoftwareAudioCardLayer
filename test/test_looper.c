@@ -16,6 +16,7 @@ static uint32_t id(const char *s)
 {
     for (uint32_t i = 0; i < fx->param_count; i++) if (!strcmp(fx->params[i].id, s)) return i;
     printf("no parameter %s\n", s); exit(1);
+    return 0;
 }
 static void set(const char *s, float v) { fx->set(L, id(s), v); }
 static float get(const char *s) { return fx->get(L, id(s)); }
