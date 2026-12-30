@@ -11,6 +11,7 @@
 #define SACL_PLAYER_H
 
 #include "board.h"
+#include "protect.h"
 
 #define PLAYER_RATE    48000
 #define PLAYER_SECONDS 300              /* of a file, at most */
@@ -28,7 +29,12 @@ void player_play(int on);
 void player_repeat(int on);
 enum player_sound player_state(void);
 void player_place(float *at, float *length);    /* seconds */
-float player_peak(void);                        /* the loudest since the last call; over 1 is cut off */
+float player_peak(void);                        /* the loudest that went out since the last call; over 1 is cut off */
+
+/* The volume and the protection, for all that goes to audiod: the board's sound
+   and what its pedals send there. At first SACL_OUTPUT_FIRST. */
+void player_output(const struct sacl_output *);
+float player_held(void);                        /* dB it was turned down since the last call */
 
 /* What the board had to say; 0: nothing new. */
 int player_words(char *out, size_t size);

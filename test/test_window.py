@@ -6,7 +6,7 @@ from rfb import Client
 
 PART, PORT, SACL = sys.argv[1], int(sys.argv[2]), os.environ["SACL"]
 LEFT, RIGHT, UP, DOWN, HOME, DEL, F1 = 0xFF51, 0xFF53, 0xFF52, 0xFF54, 0xFF50, 0xFFFF, 0xFFBE
-ENTER, ESC, CTRL, SHIFT = 0xFF0D, 0xFF1B, 0xFFE3, 0xFFE1
+ENTER, ESC, CTRL, SHIFT, TAB = 0xFF0D, 0xFF1B, 0xFFE3, 0xFFE1, 0xFF09
 
 def tone(path, hz=220, seconds=2, rate=48000):
     w = wave.open(path, "wb")
@@ -176,6 +176,21 @@ def part_sound():
     check("changed while it plays", w.rgb(x - 30, y) == "5a5f66", "")
     w.keys(CTRL, ord("p"), wait=1); w.shot("stopped"); w.keys(CTRL, ord("p"), wait=1); w.keys(CTRL, ord("n"), wait=1)
     check("stopped, played again, the board changed meanwhile", w.alive(), w.s.read("/tmp/sacl.log"))
+    done()
+
+def part_output():
+    w = Window("own.saclboard", lambda home: board(home, "O", "cleanboost"))
+    conf = w.s.root + "/home/jack/.config/sacl/output.json"
+    w.keys(CTRL, ord("u"), wait=1); w.shot("dialog")
+    w.keys(ESC, wait=0.6); check("looked at, not changed: no file", not os.path.exists(conf))
+    w.keys(CTRL, ord("u"), wait=1); w.keys(LEFT); w.keys(LEFT); w.keys(ESC, wait=0.6); check("cancelled: no file", not os.path.exists(conf))
+    w.keys(CTRL, ord("u"), wait=1); w.keys(LEFT); w.keys(LEFT); w.keys(TAB); w.keys(ord(" ")); w.shot("off"); w.keys(ENTER, wait=0.8); w.shot("unprotected")
+    try: got = json.load(open(conf))
+    except (OSError, ValueError) as e: got = str(e)
+    check("the volume down, the protection off: saved", got == {"format": 1, "volume": -2, "protect": False, "highest": -1, "average": -6, "low_cut": 20}, got)
+    w.keys(CTRL, ord("u"), wait=1); w.keys(TAB); w.keys(ord(" ")); w.keys(ENTER, wait=0.8)
+    check("and on again", json.load(open(conf))["protect"] is True)
+    w.answer("/home/jack/a.wav"); w.keys(CTRL, ord("f"), wait=1); w.keys(CTRL, ord("p"), wait=1); w.shot("plays"); check("it plays", w.alive())
     done()
 
 def part_forward():

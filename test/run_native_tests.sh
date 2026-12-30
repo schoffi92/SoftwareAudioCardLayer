@@ -34,9 +34,10 @@ AUDIO=
 if [ -n "$DK" ]; then AUDIO=1; mkdir "$W/h"; cp "$DK/include/audio.h" "$W/h/"; ln -s "$DK/include/rat" "$W/h/rat"; fi
 job $MEMORY -o "$W/looper" test/test_looper.c pedals/looper/looper.c src/wav.c -lm
 job $MEMORY -o "$W/pedals" test/test_pedals.c src/guard.c -lm -ldl
+job $MEMORY -o "$W/protect" test/test_protect.c src/protect.c -lm
 job $MEMORY -o "$W/effects" test/test_effects.c -lm -ldl
 job $MEMORY -o "$W/fxrun" tools/fxrun.c src/guard.c src/wav.c src/record.c -lm -ldl
-[ -z "$AUDIO" ] || job $MEMORY -I"$W/h" -o "$W/out" test/test_out.c src/out.c src/guard.c src/record.c src/wav.c -lm
+[ -z "$AUDIO" ] || job $MEMORY -I"$W/h" -o "$W/out" test/test_out.c src/out.c src/protect.c src/guard.c src/record.c src/wav.c -lm
 # The thread checker, if it can run a program that does nothing here.
 KINDS="address thread"
 echo 'int main(void) { return 0; }' > "$W/nothing.c"
@@ -47,7 +48,7 @@ for k in $KINDS; do
     job $T -o "$W/$k/sacl-cell" tools/cell.c src/effect.c src/wire.c -ldl -lpthread -lm
     job $T -fPIC -shared -o "$W/$k/badso/boost.so" test/bad_effect.c
     job $T -o "$W/$k/board" test/test_board.c $BOARD -lm -ldl -lz -lpthread
-    [ -z "$AUDIO" ] || job $T -I"$W/h" -Iapp -o "$W/$k/player" test/test_player.c app/player.c src/out.c $BOARD -lm -ldl -lz -lpthread
+    [ -z "$AUDIO" ] || job $T -I"$W/h" -Iapp -o "$W/$k/player" test/test_player.c app/player.c app/output.c src/out.c src/protect.c $BOARD -lm -ldl -lz -lpthread
     for e in "$NATIVE"/*.so; do
         id=$(basename "$e" .so)
         job $T -fPIC -shared -o "$W/$k/so/$id.so" pedals/*/"$id.c" -lm
@@ -70,6 +71,7 @@ for k in $KINDS; do
     $FIXED "$P/player" "$P/packs" "$P/3" "$P/3.tmp" > "$W/player-$k.out" 2>&1 &
     ASAN_OPTIONS=symbolize=0 SACL_CELL=$P/sacl-cell $FIXED "$P/player" "$P/packs" "$P/4" "$P/4.tmp" > "$W/player-cells-$k.out" 2>&1 &
 done
+$FIXED "$W/protect" > "$W/protect.out" 2>&1 &
 $FIXED "$W/looper" > "$W/looper.out" 2>&1 &
 $FIXED "$W/pedals" "$NATIVE" > "$W/pedals.out" 2>&1 &
 $FIXED "$W/effects" "$W/address/so" > "$W/effects.out" 2>&1 &
@@ -77,6 +79,7 @@ wait
 check "the looper" "0 failed" "$(last looper)"
 check "the other pedals and the guard" "0 failed" "$(last pedals)"
 check "gate, compressor, delay and limiter" "0 failed" "$(last effects)"
+check "the volume and the speakers' protection" "0 failed" "$(last protect)"
 check "boards" "0 failed" "$(last board-address)"
 threads && check "boards, with the thread checker" "0 failed 0" "$(last board-thread) $(warnings "$W/board-thread.out")"
 check "effects in processes of their own, a crash, a stuck one" "0 failed" "$(last cells-address)"

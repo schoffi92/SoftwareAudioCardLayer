@@ -45,11 +45,11 @@ w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
 w.writeframes(struct.pack("<h", 4000) * 22050)
 P
 for id in looper boost bench trouble tuner forward eq octave split mix; do
-    job "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/bin/fx-$id" tools/fxrun.c src/guard.c src/wav.c src/record.c src/out.c \
+    job "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/bin/fx-$id" tools/fxrun.c src/guard.c src/wav.c src/record.c src/out.c src/protect.c \
         -Wl,--no-as-needed "build/leptos-x86_64/$id.so" -lgfx -lm
 done
 job "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/bin/sacl-cell" tools/cell.c src/effect.c src/wire.c -Wl,--no-as-needed build/leptos-x86_64/*.so -lm
-job "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/bin/boards" tools/boardrun.c $BOARD src/out.c \
+job "$DK/bin/leptos-cc" -std=gnu11 -O2 -Iinclude -Isrc -o "$W/bin/boards" tools/boardrun.c $BOARD src/out.c src/protect.c \
     -Wl,--no-as-needed build/leptos-x86_64/*.so -lgfx -lz -lm
 done_all
 cp boards/*.saclboard pedals/*/*.saclpedal "$ROOT/tmp/"; cp "$W/bin/sacl-cell" "$ROOT/bin/"

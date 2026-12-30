@@ -22,15 +22,22 @@ static pthread_mutex_t rest = PTHREAD_MUTEX_INITIALIZER;        /* the board's s
 static pthread_t sound_thread, rest_thread;
 static atomic_int ending, want, repeat = 1, state;
 static _Atomic float peak;
+static atomic_int held;                 /* thousandths of a dB */
 
 /* The file. The sound thread has `lock` for the time of one block. */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static struct wav wav;
 static double at;                       /* frames of the file */
 
+/* The settings, and how often they have changed. */
+static pthread_mutex_t output_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct sacl_output output = SACL_OUTPUT_FIRST;
+static atomic_uint output_count = 1;
+static struct sacl_protect *protect;    /* the sound thread's */
+
 /* With `rest`. */
 static char words[600];
-static struct { char id[SACL_ID]; struct sacl_out out; } channel[SACL_BOARD_MOST];
+static struct { char id[SACL_ID]; struct sacl_out out; unsigned seen; } channel[SACL_BOARD_MOST];
 
 void player_lock(void) { pthread_mutex_lock(&rest); }
 void player_unlock(void) { pthread_mutex_unlock(&rest); }
@@ -44,19 +51,39 @@ static void say(void *user, const char *s)
     snprintf(words + n, sizeof words - n, "%s%s", n ? "\n" : "", s);
 }
 
+static void settings_to(struct sacl_protect *p, unsigned *seen)
+{
+    if (!p || *seen == output_count) return;
+    pthread_mutex_lock(&output_lock);
+    *seen = output_count;
+    sacl_protect_set(p, &output);
+    pthread_mutex_unlock(&output_lock);
+}
+
+static void note_held(struct sacl_protect *p)
+{
+    const int now = (int)(sacl_protect_held(p) * 1000);
+    int most = held;
+    while (now > most && !atomic_compare_exchange_weak(&held, &most, now)) { }
+}
+
 static void to_channel(void *user, const char *id, const char *name, const float *frames, uint32_t count)
 {
     int i = 0;
     (void)user;
     while (i < SACL_BOARD_MOST - 1 && channel[i].id[0] && strcmp(channel[i].id, id)) i++;
-    if (!count) { sacl_out_close(&channel[i].out, 0); channel[i].id[0] = 0; return; }
+    if (!count) { sacl_out_close(&channel[i].out, 0); sacl_protect_free(channel[i].out.protect); channel[i].out.protect = 0; channel[i].id[0] = 0; return; }
     if (!channel[i].id[0]) {
         i = 0;                          /* the first free one */
         while (i < SACL_BOARD_MOST - 1 && channel[i].id[0]) i++;
         snprintf(channel[i].id, sizeof channel[i].id, "%s", id);
         sacl_out_init(&channel[i].out, PLAYER_RATE, 2);
+        channel[i].seen = 0;
+        if (!(channel[i].out.protect = sacl_protect_new(PLAYER_RATE, 2))) { channel[i].id[0] = 0; say(0, "not enough memory"); return; }
     }
+    settings_to(channel[i].out.protect, &channel[i].seen);
     sacl_out_put(&channel[i].out, name, frames, count, 0);
+    note_held(channel[i].out.protect);
 }
 
 /* The next frames of the file at the board's rate. Between two of its own
@@ -91,17 +118,21 @@ static void *sound(void *unused)
     static float x[BLOCK * 2];
     static int16_t pcm[BLOCK * 2];
     struct audio_stream out;
+    unsigned seen = 0;
     while (!ending) {
         if (!want) { state = PLAYER_STOPPED; nap(20); continue; }
         if (audio_open(&out, PLAYER_RATE, 2, "SACL") != 0) { state = PLAYER_NO_AUDIOD; want = 0; while (!want && !ending) nap(20); continue; }
         state = PLAYER_PLAYING;
-        float gain = 1;
+        float gain = 0;                 /* it fades in */
         const uint32_t ahead = out.frames / 2 < AHEAD ? out.frames / 2 : AHEAD;
-        while (gain > 0 && !ending) {
+        for (int first = 1; (first || gain > 0) && !ending; first = 0) {
             const int stopping = !want;
             while (out.frames - audio_space(&out) > ahead && !ending) nap(2);
             next(x, BLOCK);
             sacl_board_process(board, x, BLOCK);
+            settings_to(protect, &seen);
+            sacl_protect_process(protect, x, BLOCK);
+            note_held(protect);
             float top = peak;
             for (int i = 0; i < BLOCK * 2; i++) {
                 if (!(i & 1)) {         /* (played again before it was silent: up again) */
@@ -138,7 +169,7 @@ struct sacl_board *player_start(struct sacl_shelf *shelf)
 {
     static const struct sacl_board_to to = { 0, say, to_channel };
     pthread_attr_t a;
-    if (!(board = sacl_board_new(shelf, PLAYER_RATE, 2, &to))) return 0;
+    if (!(protect = sacl_protect_new(PLAYER_RATE, 2)) || !(board = sacl_board_new(shelf, PLAYER_RATE, 2, &to))) return 0;
     sacl_board_watch(board, 1);
     pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, STACK);
@@ -155,6 +186,7 @@ void player_end(void)
     pthread_join(sound_thread, 0);
     pthread_join(rest_thread, 0);
     sacl_board_free(board);
+    sacl_protect_free(protect);
     free(wav.frames);
 }
 
@@ -185,6 +217,16 @@ void player_play(int on)
     }
     want = on;
 }
+
+void player_output(const struct sacl_output *o)
+{
+    pthread_mutex_lock(&output_lock);
+    output = *o;
+    output_count++;
+    pthread_mutex_unlock(&output_lock);
+}
+
+float player_held(void) { return (float)atomic_exchange(&held, 0) / 1000; }
 
 void player_repeat(int on) { repeat = on; }
 enum player_sound player_state(void) { return (enum player_sound)state; }

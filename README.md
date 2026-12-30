@@ -69,6 +69,7 @@ programs play cannot come in before `audiod` takes a software sound card.)
 
 | | |
 |---|---|
+| Ctrl+U, Sound, Output | the volume, and the speakers' protection: below |
 | Ctrl+E, "Add pedal" | another pedal, after the chosen one |
 | drag a knob up or down; the wheel | turn it; with Shift, finely. A double click: as it was at first |
 | a switch | the next choice, or a menu if there are more than two |
@@ -90,6 +91,27 @@ settings and sound files, but what it had recorded itself is lost.
 File, "Install a pedal" copies a `.saclpedal` to `~/.local/share/sacl/pedals`.
 A pedal is a program and can do all that you can: install only what you trust.
 A file is read whole, its first five minutes at most.
+
+### The output, and the speakers' protection
+
+It is the last thing before `audiod`, after all pedals, and on from the start.
+What Forward sends to a channel of its own goes through one like it; files
+that pedals write are as the pedals made them. The settings are for the
+computer, not for a board: `~/.config/sacl/output.json`.
+
+| | At first | |
+|---|---|---|
+| Volume | 0 dB | down to -60 dB, which is silence |
+| Highest level | -1 dB | no sample gets louder. The sound is turned down 1.5 ms before a peak comes, so it does not crackle |
+| Long-term level | -6 dB | what stays loud is turned down slowly: that is what burns speakers. A full sine has -3 dB, and loud music some -10 |
+| Low cut | 20 Hz | takes away a constant offset and rumble, 12 dB an octave. Higher for small speakers, which cannot play bass but suffer from it |
+
+The words beside "Level" say by how much the sound is held down just now. All
+sound is 1.5 ms late by this, also with the protection off.
+
+It does not know your speakers, nor how far the amplifier is turned up: it
+limits SACL's own sound, and several channels, or other programs, add up after
+it. Turn the amplifier up slowly.
 
 ## Without the window
 
@@ -314,10 +336,12 @@ A change to a file here comes under that file's licence.
 | `src/wire.c` | calls between the two |
 | `src/pack.c`, `src/json.c` | read the packs, and read and write JSON |
 | `src/guard.c` | mutes an effect gone wrong |
+| `src/protect.c` | the volume and the speakers' protection |
 | `src/wav.c` | reads and writes WAV files |
 | `src/record.c` | writes what comes to a WAV file, never over another |
 | `src/out.c` | a named channel of `audiod`'s |
 | `app/sacl.c`, `app/draw.c` | the window; smooth round shapes |
+| `app/output.c` | the output's settings in a file |
 | `app/player.c` | a sound file through the board to `audiod` |
 | `pedals/NAME/` | a pedal: its effect in C, `effect.json`, `pedal.json`, `face.png` |
 | `tools/boardrun.c` | runs a pedalboard on a WAV file |

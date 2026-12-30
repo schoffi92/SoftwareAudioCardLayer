@@ -28,7 +28,7 @@ CC=${CC:-cc}
 FLAGS="-std=gnu11 -O2 -Wall -Wextra -Wshadow -Iinclude -Isrc"
 ENGINE="src/board.c src/shelf.c src/effect.c src/cell.c src/wire.c src/pack.c src/json.c src/guard.c src/wav.c src/record.c"
 CELL="tools/cell.c src/effect.c src/wire.c -lm"
-APP="app/sacl.c app/player.c app/draw.c $ENGINE src/out.c"
+APP="app/sacl.c app/player.c app/output.c app/draw.c $ENGINE src/out.c src/protect.c"
 FXRUN="tools/fxrun.c src/guard.c src/wav.c src/record.c"
 
 id() { sed -n 's/^ *"id": *"\([^"]*\)".*/\1/p' "$1/effect.json"; }
@@ -53,8 +53,8 @@ if [ -n "$LEPTOS" ]; then
     L=build/leptos-x86_64
     mkdir -p "$L" build/bin build/test
     for P in pedals/*/; do ID=$(id "$P"); job stripped "$L/$ID.so" -fPIC -shared "$P$ID.c" -lm; done
-    job stripped build/bin/fxrun $FXRUN src/out.c -lgfx -lm
-    job stripped build/bin/boardrun tools/boardrun.c $ENGINE src/out.c -lgfx -lz -lm
+    job stripped build/bin/fxrun $FXRUN src/out.c src/protect.c -lgfx -lm
+    job stripped build/bin/boardrun tools/boardrun.c $ENGINE src/out.c src/protect.c -lgfx -lz -lm
     job stripped build/bin/cellbench tools/cellbench.c $ENGINE -lz -lm
     job stripped build/bin/sacl-cell $CELL
     job stripped build/bin/sacl -Iapp $APP -lmgf -lgfx -limage -lz -lm
