@@ -1,7 +1,9 @@
 # LeptOS SACL
 
-SoftwareAudioCardLayer: a software sound card for LeptOS, in C. It is free
-software; its parts have different licences (see [Licences](#licences)).
+SoftwareAudioCardLayer: a software sound card for LeptOS, in C. It compiles on
+LeptOS itself, with the compiler that is there ([how](#on-leptos-itself)), and
+on Linux and FreeBSD. It is free software; its parts have different licences
+(see [Licences](#licences)).
 
 What other programs play, or the microphone, goes through effect pedals, and
 from there to the speakers, to a recorder or to any program that listens
@@ -17,10 +19,13 @@ there is on each so far:
 
 | | LeptOS | Linux, FreeBSD |
 |---|---|---|
+| compiles there, with the system's own compiler | yes: `build-leptos.sh` | yes: `build.sh` |
 | the engine, the pedals, `boardrun`, `fxrun` (on WAV files) | yes | yes |
 | a pedal that crashes or gets stuck is muted, the others play on | yes | yes |
 | live sound, a sound card | yes | not yet |
 | the window | yes | not yet |
+
+On Linux and FreeBSD (for LeptOS see [below](#on-leptos-itself)):
 
 ```sh
 ./build.sh          # this system's in build/SYSTEM, and the pedals' packs
