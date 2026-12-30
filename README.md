@@ -9,18 +9,55 @@ the board that runs them (`src/board.h`), a window to use them in, and how
 effects and pedals are made (`include/sacl_effect.h` and the file types
 below, still open to change).
 
-It needs the [LeptOS devkit](https://github.com/schoffi92/LeptOS-DevKit), in
-the folder `LeptOS-DevKit` beside this one, or anywhere:
+## Building it
+
+SACL is made for LeptOS, Debian, Ubuntu and FreeBSD; Windows is to come. What
+there is on each so far:
+
+| | LeptOS | Linux, FreeBSD |
+|---|---|---|
+| the engine, the pedals, `boardrun`, `fxrun` (on WAV files) | yes | yes |
+| a pedal that crashes or gets stuck is muted, the others play on | yes | yes |
+| live sound | yes | not yet |
+| the window | yes | not yet |
+
+```sh
+./build.sh          # this system's in build/SYSTEM, and the pedals' packs
+./build.sh test     # and the tests
+```
+
+It needs a C compiler, zlib and Python 3 (Debian and Ubuntu: `apt install gcc
+zlib1g-dev python3`; FreeBSD: `pkg install python3`). For LeptOS too, on Linux
+or WSL, it needs the [LeptOS devkit](https://github.com/schoffi92/LeptOS-DevKit)
+in the folder `LeptOS-DevKit` beside this one, or anywhere:
 
 ```sh
 export LEPTOS_DEVKIT=/path/to/LeptOS-DevKit
-./build.sh          # on Linux or WSL: sacl.lapp and the pedals
-./build.sh test     # and their tests, here and in the simulator
+./build.sh          # and now sacl.lapp as well
 test/run_window_tests.sh      # the window's (needs the devkit's ports/vnc built)
 ```
 
-Not yet tried on LeptOS itself: the window has run only in the devkit's
+A pack works on each system it holds the effect for. `build.sh` puts in what
+is in `build/`: run `./build.sh native` on another system, and copy its
+`build/SYSTEM` here (with its times: `cp -p`, `scp -p`). For Linux, build on
+an old one: what a new Debian or Ubuntu makes may not load on older ones.
+
+Tested on Ubuntu 26.04 and 20.04 and on FreeBSD 14.5, all x86_64 (FreeBSD in
+an emulated machine, without the thread checker, which does not run there).
+Not yet tried on LeptOS itself: that part has run only in the devkit's
 simulator.
+
+What the processes cost: in one process a pedal that does next to nothing
+takes a microsecond or two of each block, in one of its own about 100, be the
+block small or large. That was in WSL, which is a virtual machine; a real one
+may be quicker. With blocks of 64 frames at 48 kHz (1.3 ms) some eight pedals
+are as many as go in time so, and 32 together are no trouble. Measure your
+own machine, SYSTEM as in `build/`:
+
+```sh
+mkdir -p /tmp/pedals /tmp/cache && cp pedals/*/*.saclpedal /tmp/pedals
+build/SYSTEM/bin/cellbench /tmp/pedals /tmp/cache build/SYSTEM/bin/sacl-cell
+```
 
 ## The window
 
@@ -130,8 +167,8 @@ A ZIP file:
 
 | | |
 |---|---|
-| `effect.json` | `id`, `name`, `version`, `author`, `licence`, `api` (1), `library`, `source` |
-| `effect.so` | the effect, for LeptOS: `include/sacl_effect.h` |
+| `effect.json` | `id`, `name`, `version`, `author`, `licence`, `api` (1), `source` |
+| `lib/SYSTEM.so` | the effect (`include/sacl_effect.h`), for each system it was built for: `leptos-x86_64`, `linux-x86_64`, `freebsd-x86_64`, and `aarch64` for ARM |
 | `src/` | its source |
 | `LICENSE` | |
 
@@ -271,6 +308,7 @@ A change to a file here comes under that file's licence.
 | `include/sacl_effect.h` | what an effect is, in C |
 | `src/board.c` | a pedalboard that runs, and can be changed meanwhile |
 | `src/shelf.c` | finds and loads the pedals of a folder |
+| `src/system.h`, `tools/system.sh` | the systems' names |
 | `src/effect.c` | opens an effect's library, and checks it |
 | `src/cell.c`, `tools/cell.c` | an effect in a process of its own: SACL's side, and the program in it |
 | `src/wire.c` | calls between the two |
@@ -283,6 +321,7 @@ A change to a file here comes under that file's licence.
 | `app/player.c` | a sound file through the board to `audiod` |
 | `pedals/NAME/` | a pedal: its effect in C, `effect.json`, `pedal.json`, `face.png` |
 | `tools/boardrun.c` | runs a pedalboard on a WAV file |
+| `tools/cellbench.c` | measures what it costs to run effects in processes of their own |
 | `tools/fxrun.c` | runs an effect on a WAV file |
 | `tools/pack_pedal.py` | checks a pedal against its effect, and packs both |
 | `tools/make_face.py` | draws `face.png` from `pedal.json` |

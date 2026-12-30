@@ -91,7 +91,7 @@ static void say(const char *s) { mgf_statusbar_message(status, s); }
 
 static void tell(const char *what, const char *why)
 {
-    char s[900];
+    char s[1000];
     snprintf(s, sizeof s, "%s%s%s", what, why ? ":\n" : "", why ? why : "");
     mgf_message(win, "warning", "ok", s);
 }

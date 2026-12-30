@@ -25,7 +25,7 @@ cp "$VNC/build/vncpasswd.stripped" "$BIN/vncpasswd"
 cp "$MINE/../build/test/sacl" "$MINE/../build/test/sacl-cell" "$BIN/"
 # LeptOS's libraries and, as sacl-cell was linked with them, the effects.
 mkdir -p "$WORK/lib"
-cp -L "$DK"/lib/*.so "$MINE"/../build/leptos/*.so "$WORK/lib/"
+cp -L "$DK"/lib/*.so "$MINE"/../build/leptos-x86_64/*.so "$WORK/lib/"
 "$DK/bin/leptos-cc" -O2 -Wall -Wno-unused-parameter -o "$BIN/desk" "$VNC/test/desk.c" "$VNC/sys.c" -lgfx
 "$DK/bin/leptos-cc" -O2 -Wall -o "$BIN/dialogs" "$MINE/dialogs.c"
 sim_setup

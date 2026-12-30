@@ -63,12 +63,20 @@ void wire_serve(uint32_t (*answer)(const void *, uint32_t, void *))
 #else
 #include <sys/socket.h>
 
+/* Room for a whole call, or answer: FreeBSD has only 8 KiB at first. */
+static int make_room(int s)
+{
+    const int n = 2 * WIRE_MOST;
+    return setsockopt(s, SOL_SOCKET, SO_SNDBUF, &n, sizeof n) || setsockopt(s, SOL_SOCKET, SO_RCVBUF, &n, sizeof n);
+}
+
 int wire_open(struct wire *w, const char *program, char *const *argv)
 {
     int s[2];
     pid_t pid;
     posix_spawn_file_actions_t f;
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s)) return -1;
+    if (make_room(s[0]) || make_room(s[1])) { close(s[0]); close(s[1]); return -1; }
     posix_spawn_file_actions_init(&f);
     posix_spawn_file_actions_adddup2(&f, s[1], 100);
     const int bad = posix_spawn(&pid, program, &f, 0, argv, environ);

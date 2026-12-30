@@ -151,7 +151,7 @@ int main(int argc, char **argv)
     noise(RATE, 0.9f); memcpy(was, b, sizeof was); run(RATE);
     check("limiter: under the ceiling it is only 1.5 ms late, bit for bit", late == 72 && !memcmp(was, b + 2 * late, (RATE - late) * 8) && top(0, late) == 0);
     { uint32_t t = fx->tail(S); memset(b, 0, sizeof b); run(t); check("limiter: its tail is what it still holds", t == late && !memcmp(b, was + 2 * (RATE - late), late * 8) && fx->tail(S) == 0); }
-    { again(); srand(3); int ok = 1; float ceiling = powf(10, -1.0f / 20), most = 0; set("ceiling", -1); set("release", 10);
+    { again(); srand(3); int ok = 1; volatile float down = -1; float ceiling = powf(10, down / 20), most = 0; set("ceiling", -1); set("release", 10);
       for (int r = 0; r < 40; r++) { for (int i = 0; i < 2 * RATE; i++) b[i] = rand() % 200 ? 0.3f * rnd() : 12 * rnd(); run(RATE); float t = top(0, RATE); most = fmaxf(most, t); ok &= t <= ceiling; }
       printf("  loudest %.6f of %.6f\n", most, ceiling); check("limiter: not one sample over the ceiling", ok && most > ceiling * 0.95f); }
     { again(); set("drive", 12); run(RATE); tone(RATE, 1000, 0.5f); run(RATE); float low = 1; for (int i = RATE / 2; i + 48 < RATE; i += 48) low = fminf(low, top((uint32_t)i, (uint32_t)i + 48));
