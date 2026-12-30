@@ -82,7 +82,7 @@ static float drag_from;
 static int knob_at = -1, over = -1, over_pedal = -1;    /* the control that keys turn; under the pointer */
 static double positions[SACL_BOARD_MOST][CONTROLS];     /* of knobs for several settings, 0 to 1 */
 
-enum act { NEW = 1, OPEN, KEEP, KEEP_AS, INSTALL, QUIT, ADD, TURN, LEFT, RIGHT, CABLES, ABOUT, REVIVE, REMOVE, RENAME, SOUND, PLAY, REPEAT, OUTPUT, HELP };
+enum act { NEW = 1, OPEN, KEEP, KEEP_AS, INSTALL, QUIT, ADD, TURN, LEFT, RIGHT, CABLES, ABOUT, REVIVE, REMOVE, RENAME, SOUND, PLAY, REPEAT, OUTPUT, CARD, HELP };
 static void act(enum act a);
 
 /* The board, for one call. */
@@ -996,6 +996,59 @@ static void output_dialog(void)
     if (memcmp(&output, &before, sizeof output) && (why = output_save(output_file, &output))) tell("They hold until SACL ends", why);
 }
 
+/* ---- A sound card ----------------------------------------------------------------------------- */
+
+static struct player_card card = { CARD_PROGRAMS, 1 };      /* as last asked for */
+static int is_card;
+static struct { MgfWidget *on, *from, *heard, *note; } card_;
+
+static void show_card(MgfWidget *w, void *data)
+{
+    (void)w; (void)data;
+    const int on = mgf_checked(card_.on), from = mgf_combo_current(card_.from), heard = mgf_checked(card_.heard);
+    mgf_set_enabled(card_.from, on);
+    mgf_set_enabled(card_.heard, on);
+    mgf_set_text(card_.note, !on ? "Now only a sound file goes through the pedals."
+                 : from == CARD_MICROPHONE && heard ? "Use headphones: a microphone near the speakers howls."
+                 : from == CARD_LINKS ? "Link it in Settings, Sound Links. Its first two outputs come from the pedals, the others are the sound as it came in."
+                 : heard ? "All that you hear goes through the pedals. The sound file is played with it."
+                 : "Record it from SACL, or link it in Settings, Sound Links. What programs play is heard as before.");
+}
+
+static void card_dialog(void)
+{
+    MgfWidget *d = mgf_dialog(win, "Sound Card", 460, 225);
+    if (!d) return;
+    MgfWidget *col = mgf_vbox(d);
+    card_.on = mgf_checkbox(col, "SACL is a sound card for other programs", is_card);
+    MgfWidget *form = mgf_form(col);
+    card_.from = mgf_combobox(form);
+    mgf_combo_add(card_.from, "What programs play");
+    mgf_combo_add(card_.from, "The microphone");
+    mgf_combo_add(card_.from, "Only what I link to it");
+    mgf_combo_set_current(card_.from, card.from);
+    mgf_form_row(form, "Through the pedals:", card_.from);
+    card_.heard = mgf_checkbox(form, "Heard on the speakers", card.heard);
+    mgf_form_row(form, "", card_.heard);
+    card_.note = mgf_label(col, "");
+    mgf_label_set_wrap(card_.note, 3);
+    show_card(0, 0);
+    mgf_on(card_.on, MGF_CHANGED, show_card, 0);
+    mgf_on(card_.from, MGF_CHANGED, show_card, 0);
+    mgf_on(card_.heard, MGF_CHANGED, show_card, 0);
+    mgf_dialog_buttons(d, col, MGF_OK | MGF_CANCEL);
+    mgf_set_focus(card_.on);
+    const int ok = mgf_dialog_run(d), on = mgf_checked(card_.on);
+    const struct player_card c = { (enum card_from)mgf_combo_current(card_.from), mgf_checked(card_.heard) };
+    mgf_close(d);
+    if (!ok || (on == is_card && (!on || (c.from == card.from && c.heard == card.heard)))) return;
+    card = c;
+    const char *why = player_card(on ? &card : 0);
+    is_card = on && !why;
+    if (why) tell("SACL cannot be a sound card", why);
+    else say(on ? "SACL is a sound card now, until it ends" : "SACL is no sound card any more");
+}
+
 /* ---- Pedals ----------------------------------------------------------------------------------- */
 
 struct offer { MgfWidget *list; char id[256][SACL_ID]; char about[256][200]; int count; };
@@ -1215,7 +1268,7 @@ static void tick(void *unused)
     }
     player_place(&at, &length);
     if (length > 0) snprintf(s, sizeof s, "%d:%02d / %d:%02d", (int)at / 60, (int)at % 60, (int)length / 60, (int)length % 60);
-    else snprintf(s, sizeof s, now == PLAYER_PLAYING ? "silence comes in" : "no sound file");
+    else snprintf(s, sizeof s, is_card ? "a sound card" : now == PLAYER_PLAYING ? "silence comes in" : "no sound file");
     if (strcmp(s, last)) { strcpy(last, s); mgf_set_text(place_label, s); }
     const float peak = player_peak();
     loud = peak > loud * 0.85f ? peak : loud * 0.85f;
@@ -1270,12 +1323,13 @@ static void act(enum act a)
     case PLAY: player_play(player_state() != PLAYER_PLAYING); return;
     case REPEAT: player_repeat(mgf_menu_item_checked(item_repeat)); return;
     case OUTPUT: output_dialog(); return;
+    case CARD: card_dialog(); return;
     case HELP:
         mgf_message(win, "info", "ok",
                     "Knobs: drag up and down (Shift: finely), or use the wheel. A double click sets one as it was at first.\n"
                     "Pedals: drag one to another place. The switch above it turns it on and off. A right click has more.\n"
                     "Keys: Left and Right go from knob to knob, Up and Down turn it, Space presses.\n\n"
-                    "So far a sound file goes through the board, not what other programs play: that needs LeptOS's audiod to take a software sound card.");
+                    "A sound file goes through the board, or, with Sound, Sound card, what other programs play or the microphone.");
         return;
     }
 }
@@ -1346,6 +1400,7 @@ static void build(void)
     mgf_menu_item_set_checkable(item_repeat, 1);
     mgf_menu_item_set_checked(item_repeat, 1);
     mgf_menu_add_separator(m);
+    entry(m, "Sound &card...", "Ctrl+D", CARD);
     entry(m, "&Output...", "Ctrl+U", OUTPUT);
     mgf_menubar_add(bar, "&Sound", m);
     m = mgf_menu_new();

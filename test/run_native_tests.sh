@@ -31,7 +31,7 @@ WARN="-std=gnu11 -Wall -Wextra -Wno-misleading-indentation -Iinclude -Isrc -g -O
 MEMORY="$CC $WARN -fsanitize=address,undefined"
 BOARD="src/board.c src/shelf.c src/effect.c src/cell.c src/wire.c src/pack.c src/json.c src/guard.c src/wav.c src/record.c"
 AUDIO=
-if [ -n "$DK" ]; then AUDIO=1; mkdir "$W/h"; cp "$DK/include/audio.h" "$W/h/"; ln -s "$DK/include/rat" "$W/h/rat"; fi
+if [ -n "$DK" ]; then AUDIO=1; mkdir "$W/h"; cp "$DK/include/audio.h" "$DK/include/lsound.h" "$W/h/"; ln -s "$DK/include/rat" "$W/h/rat"; fi
 job $MEMORY -o "$W/looper" test/test_looper.c pedals/looper/looper.c src/wav.c -lm
 job $MEMORY -o "$W/pedals" test/test_pedals.c src/guard.c -lm -ldl
 job $MEMORY -o "$W/protect" test/test_protect.c src/protect.c -lm
@@ -44,11 +44,12 @@ echo 'int main(void) { return 0; }' > "$W/nothing.c"
 if ! $CC -fsanitize=thread -o "$W/nothing" "$W/nothing.c" 2> /dev/null || ! $FIXED timeout 20 "$W/nothing"; then KINDS=address; fi
 for k in $KINDS; do
     if [ $k = address ]; then T=$MEMORY; else T="$CC $WARN -fsanitize=thread"; fi
-    for d in so packs bad badso 1 2 3 4 1.tmp 2.tmp 3.tmp 4.tmp; do mkdir -p "$W/$k/$d"; done
+    for d in so packs bad badso 1 2 3 4 5 6 1.tmp 2.tmp 3.tmp 4.tmp; do mkdir -p "$W/$k/$d"; done
     job $T -o "$W/$k/sacl-cell" tools/cell.c src/effect.c src/wire.c -ldl -lpthread -lm
     job $T -fPIC -shared -o "$W/$k/badso/boost.so" test/bad_effect.c
     job $T -o "$W/$k/board" test/test_board.c $BOARD -lm -ldl -lz -lpthread
-    [ -z "$AUDIO" ] || job $T -I"$W/h" -Iapp -o "$W/$k/player" test/test_player.c app/player.c app/output.c src/out.c src/protect.c $BOARD -lm -ldl -lz -lpthread
+    [ -z "$AUDIO" ] || job $T -I"$W/h" -Iapp -o "$W/$k/player" test/test_player.c test/no_lsound.c app/player.c app/card.c app/output.c src/out.c src/protect.c $BOARD -lm -ldl -lz -lpthread
+    [ -z "$AUDIO" ] || job $T -I"$W/h" -Iapp -o "$W/$k/card" test/test_card.c app/player.c app/card.c src/out.c src/protect.c $BOARD -lm -ldl -lz -lpthread
     for e in "$NATIVE"/*.so; do
         id=$(basename "$e" .so)
         job $T -fPIC -shared -o "$W/$k/so/$id.so" pedals/*/"$id.c" -lm
@@ -70,6 +71,8 @@ for k in $KINDS; do
     [ -n "$AUDIO" ] || continue
     $FIXED "$P/player" "$P/packs" "$P/3" "$P/3.tmp" > "$W/player-$k.out" 2>&1 &
     ASAN_OPTIONS=symbolize=0 SACL_CELL=$P/sacl-cell $FIXED "$P/player" "$P/packs" "$P/4" "$P/4.tmp" > "$W/player-cells-$k.out" 2>&1 &
+    $FIXED "$P/card" "$P/packs" "$P/5" > "$W/card-$k.out" 2>&1 &
+    ASAN_OPTIONS=symbolize=0 SACL_CELL=$P/sacl-cell $FIXED "$P/card" "$P/packs" "$P/6" > "$W/card-cells-$k.out" 2>&1 &
 done
 $FIXED "$W/protect" > "$W/protect.out" 2>&1 &
 $FIXED "$W/looper" > "$W/looper.out" 2>&1 &
@@ -87,6 +90,10 @@ threads && check "and changes, with the thread checker" "0 failed 0" "$(last cel
 if [ -n "$AUDIO" ]; then
     $FIXED "$W/out" > "$W/out.out" 2>&1
     check "a channel of audiod's" "0 failed" "$(last out)"
+    check "SACL as a sound card" "0 failed" "$(last card-address)"
+    threads && check "and with the thread checker" "0 failed 0" "$(last card-thread) $(warnings "$W/card-thread.out")"
+    check "and with effects in processes of their own" "0 failed" "$(last card-cells-address)"
+    threads && check "and both" "0 failed 0" "$(last card-cells-thread) $(warnings "$W/card-cells-thread.out")"
     check "the window's player" "0 failed" "$(last player-address)"
     threads && check "the window's player, with the thread checker" "0 failed 0" "$(last player-thread) $(warnings "$W/player-thread.out")"
     check "the player, with effects in processes of their own" "0 failed" "$(last player-cells-address)"

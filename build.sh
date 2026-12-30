@@ -16,6 +16,11 @@
 #   ./build.sh test     and tests: here, and LeptOS's in its simulator
 #   test/run_window_tests.sh   the window (after the devkit's ports/vnc/build.sh)
 #
+# On LeptOS itself: ./build-leptos.sh
+#
+# CC is the compiler: GCC 9 to 15 and clang are known to do; LeptOS's own,
+# TinyCC, with build-leptos.sh.
+#
 # A pack gets the effect for each SYSTEM that build/ has it for. To have more
 # than this one's, run "build.sh native" there and copy its build/SYSTEM here
 # (cp -p, scp -p). One that is older than its source is left out.
@@ -26,12 +31,8 @@ SYSTEM=$(sh tools/system.sh)
 N=build/$SYSTEM
 CC=${CC:-cc}
 FLAGS="-std=gnu11 -O2 -Wall -Wextra -Wshadow -Iinclude -Isrc"
-ENGINE="src/board.c src/shelf.c src/effect.c src/cell.c src/wire.c src/pack.c src/json.c src/guard.c src/wav.c src/record.c"
-CELL="tools/cell.c src/effect.c src/wire.c -lm"
-APP="app/sacl.c app/player.c app/output.c app/draw.c $ENGINE src/out.c src/protect.c"
-FXRUN="tools/fxrun.c src/guard.c src/wav.c src/record.c"
+. tools/sources.sh
 
-id() { sed -n 's/^ *"id": *"\([^"]*\)".*/\1/p' "$1/effect.json"; }
 ALL=
 job() { "$@" & ALL="$ALL $!"; }
 done_all() { for J in $ALL; do wait "$J" || exit 1; done; ALL=; }
@@ -41,7 +42,7 @@ for P in pedals/*/; do ID=$(id "$P"); job "$CC" $FLAGS -fPIC -shared -o "$N/$ID.
 job "$CC" $FLAGS -o "$N/bin/fxrun" $FXRUN -ldl -lm
 job "$CC" $FLAGS -o "$N/bin/boardrun" tools/boardrun.c $ENGINE -ldl -lz -lpthread -lm
 job "$CC" $FLAGS -o "$N/bin/cellbench" tools/cellbench.c $ENGINE -ldl -lz -lpthread -lm
-job "$CC" $FLAGS -o "$N/bin/sacl-cell" $CELL -ldl -lpthread
+job "$CC" $FLAGS -o "$N/bin/sacl-cell" $CELL -ldl -lpthread -lm
 done_all
 [ "$1" != native ] || exit 0
 
@@ -53,15 +54,15 @@ if [ -n "$LEPTOS" ]; then
     L=build/leptos-x86_64
     mkdir -p "$L" build/bin build/test
     for P in pedals/*/; do ID=$(id "$P"); job stripped "$L/$ID.so" -fPIC -shared "$P$ID.c" -lm; done
-    job stripped build/bin/fxrun $FXRUN src/out.c src/protect.c -lgfx -lm
-    job stripped build/bin/boardrun tools/boardrun.c $ENGINE src/out.c src/protect.c -lgfx -lz -lm
+    job stripped build/bin/fxrun $FXRUN $OUT -lgfx -lm
+    job stripped build/bin/boardrun tools/boardrun.c $ENGINE $OUT -lgfx -lz -lm
     job stripped build/bin/cellbench tools/cellbench.c $ENGINE -lz -lm
-    job stripped build/bin/sacl-cell $CELL
-    job stripped build/bin/sacl -Iapp $APP -lmgf -lgfx -limage -lz -lm
+    job stripped build/bin/sacl-cell $CELL -lm
+    job stripped build/bin/sacl -Iapp $APP -lmgf -lsound -lgfx -limage -lz -lm
     done_all
     # The simulator opens only libraries a program was linked with: this is for it.
-    job "$LCC" $FLAGS -Iapp -o build/test/sacl $APP -lmgf -lgfx -limage -lz -lm
-    job "$LCC" $FLAGS -o build/test/sacl-cell $CELL -Wl,--no-as-needed "$L"/*.so
+    job "$LCC" $FLAGS -Iapp -o build/test/sacl $APP -lmgf -lsound -lgfx -limage -lz -lm
+    job "$LCC" $FLAGS -o build/test/sacl-cell $CELL -lm -Wl,--no-as-needed "$L"/*.so
 fi
 
 for P in pedals/*/; do

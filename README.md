@@ -3,11 +3,12 @@
 SoftwareAudioCardLayer: a software sound card for LeptOS, in C. It is free
 software; its parts have different licences (see [Licences](#licences)).
 
-**It is not a sound card yet.** That needs a way to register one with
-LeptOS's `audiod`, which there is not so far. What is here: fourteen pedals,
-the board that runs them (`src/board.h`), a window to use them in, and how
-effects and pedals are made (`include/sacl_effect.h` and the file types
-below, still open to change).
+What other programs play, or the microphone, goes through effect pedals, and
+from there to the speakers, to a recorder or to any program that listens
+([A sound card](#a-sound-card)). What is here: that, fourteen pedals, the
+board that runs them (`src/board.h`), a window to use them in, and how effects
+and pedals are made (`include/sacl_effect.h` and the file types below, still
+open to change).
 
 ## Building it
 
@@ -18,7 +19,7 @@ there is on each so far:
 |---|---|---|
 | the engine, the pedals, `boardrun`, `fxrun` (on WAV files) | yes | yes |
 | a pedal that crashes or gets stuck is muted, the others play on | yes | yes |
-| live sound | yes | not yet |
+| live sound, a sound card | yes | not yet |
 | the window | yes | not yet |
 
 ```sh
@@ -36,6 +37,22 @@ export LEPTOS_DEVKIT=/path/to/LeptOS-DevKit
 ./build.sh          # and now sacl.lapp as well
 test/run_window_tests.sh      # the window's (needs the devkit's ports/vnc built)
 ```
+
+**Compilers.** GCC 9, 14 and 15 and clang 21 (FreeBSD's) build it and pass the
+tests; for another than `cc`, `CC=gcc-14 ./build.sh`. LeptOS's own compiler is
+TinyCC, and there, on LeptOS itself, it is
+
+```sh
+./build-leptos.sh   # sacl.lapp and the pedals, for LeptOS only
+```
+
+TinyCC has no C11 atomics and does not optimize: `src/atom.h` has what SACL
+needs instead of the first, and the pedals sound the same, bit for bit, on the
+three example boards, but take longer (30 seconds of sound through the guitar
+board: 5.5 s, not 4.3 s, start and all, in the simulator). `test/run_tinycc_tests.sh`
+checks all that in the simulator, with LeptOS's TinyCC out of the devkit.
+
+The window needs a LeptOS with `libsound.so` (30 December 2026).
 
 A pack works on each system it holds the effect for. `build.sh` puts in what
 is in `build/`: run `./build.sh native` on another system, and copy its
@@ -64,11 +81,11 @@ build/SYSTEM/bin/cellbench /tmp/pedals /tmp/cache build/SYSTEM/bin/sacl-cell
 `sacl.lapp` shows a board as pedals in a row, from left to right as the sound
 goes. "Sound file" takes a WAV file and "Play" sends it through the board to
 the speakers, again and again; everything can be changed meanwhile. Without a
-file it plays silence, for pedals that make sounds of their own. (What other
-programs play cannot come in before `audiod` takes a software sound card.)
+file it plays silence, for pedals that make sounds of their own.
 
 | | |
 |---|---|
+| Ctrl+D, Sound, Sound card | what other programs play, or the microphone, through the pedals: below |
 | Ctrl+U, Sound, Output | the volume, and the speakers' protection: below |
 | Ctrl+E, "Add pedal" | another pedal, after the chosen one |
 | drag a knob up or down; the wheel | turn it; with Shift, finely. A double click: as it was at first |
@@ -91,6 +108,44 @@ settings and sound files, but what it had recorded itself is lost.
 File, "Install a pedal" copies a `.saclpedal` to `~/.local/share/sacl/pedals`.
 A pedal is a program and can do all that you can: install only what you trust.
 A file is read whole, its first five minutes at most.
+
+### A sound card
+
+Sound, "Sound card" (Ctrl+D) makes SACL one until it ends, or you switch it
+off there. You choose what goes through the pedals:
+
+| | |
+|---|---|
+| What programs play | with "Heard on the speakers", all of it is heard through the pedals, and no longer past them |
+| The microphone | what programs play is heard as before. Use headphones: near the speakers it howls |
+| Only what I link to it | nothing by itself |
+
+In LeptOS's "Sound Links" (Settings), in `soundctl` and for other programs it
+is the node `SACL`: two inputs, left and right, and four outputs. The first two
+are what comes from the pedals, the others the sound as it came in, so that a
+recorder can have both:
+
+    record --from SACL:0 with-pedals.wav
+    record --from SACL:2 as-it-was.wav
+
+A sound file you play is mixed to what comes in. You must be in the group
+`audio` (`sudo usermod -s NAME`; LeptOS's first account is).
+
+- **Delay.** 5.3 ms for the node, 1.5 ms for the protection, and what the
+  pedals need; LeptOS itself keeps up to about 40 ms ready for the card.
+- **Forward** is then a node of its own under its name, not a program's sound,
+  which would come in again and go round. A program can have four nodes: SACL
+  itself and three of these.
+- **A busy computer.** LeptOS runs a node's thread at once when a block is due,
+  but not the processes the pedals run in: only root may ask for that. A block
+  that is late for it is silent (`soundctl top` counts them). Not yet tried on
+  a real, busy machine.
+- If the computer's card does not run at 48 kHz, the sound goes past the
+  pedals, and SACL says so.
+- If SACL ends or crashes, or `audiod` does, sound goes on without it, and a
+  new `audiod` gets the card again.
+- LeptOS has a protection of its own for the speakers, after SACL's
+  (the devkit's `docs/sound.md`). Both stay on.
 
 ### The output, and the speakers' protection
 
@@ -334,6 +389,7 @@ A change to a file here comes under that file's licence.
 | `src/effect.c` | opens an effect's library, and checks it |
 | `src/cell.c`, `tools/cell.c` | an effect in a process of its own: SACL's side, and the program in it |
 | `src/wire.c` | calls between the two |
+| `src/atom.h` | values that two threads share, for TinyCC too |
 | `src/pack.c`, `src/json.c` | read the packs, and read and write JSON |
 | `src/guard.c` | mutes an effect gone wrong |
 | `src/protect.c` | the volume and the speakers' protection |
@@ -342,12 +398,15 @@ A change to a file here comes under that file's licence.
 | `src/out.c` | a named channel of `audiod`'s |
 | `app/sacl.c`, `app/draw.c` | the window; smooth round shapes |
 | `app/output.c` | the output's settings in a file |
-| `app/player.c` | a sound file through the board to `audiod` |
+| `app/player.c` | a sound file, or what comes in, through the board to `audiod` |
+| `app/card.c` | SACL as a sound card, by LeptOS's `libsound` |
 | `pedals/NAME/` | a pedal: its effect in C, `effect.json`, `pedal.json`, `face.png` |
 | `tools/boardrun.c` | runs a pedalboard on a WAV file |
 | `tools/cellbench.c` | measures what it costs to run effects in processes of their own |
 | `tools/fxrun.c` | runs an effect on a WAV file |
 | `tools/pack_pedal.py` | checks a pedal against its effect, and packs both |
+| `tools/packpedal.c` | packs them on LeptOS, where there is no Python; it does not check |
+| `tools/sources.sh` | which files each program is made of |
 | `tools/make_face.py` | draws `face.png` from `pedal.json` |
 | `tools/check_board.py` | checks a board against the pedals |
 | `boards/` | three examples |
